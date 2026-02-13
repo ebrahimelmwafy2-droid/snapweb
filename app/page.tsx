@@ -1,6 +1,13 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 
 export default function Landing() {
+  // هذا السطر سيقوم بتوجيه المستخدم تلقائياً لصفحة الشات بمجرد فتح الموقع
+  // يمكنك تغيير 'test' لأي معرف (ID) تريده
+  redirect("/chat/test");
+
+  // الكود أدناه لن يظهر طالما الـ redirect تعمل، 
+  // لكننا سنبقيه كنسخة احتياطية ونعدل الروابط فيه
   return (
     <main className="min-h-screen flex flex-col bg-blue-800">
       {/* Top Bar */}
@@ -10,7 +17,8 @@ export default function Landing() {
         </div>
 
         <Link
-          href="#"
+          href="https://github.com/ebrahimelmwafy19-web/Momenta"
+          target="_blank"
           className="rounded-md bg-red-600 px-3 py-2 text-sm font-semibold text-white hover:bg-red-700 transition"
         >
           Source Code
@@ -31,18 +39,19 @@ export default function Landing() {
           </p>
 
           <div className="mt-10 flex gap-4 justify-center flex-col sm:flex-row">
+            {/* تعديل الروابط لتدخل مباشرة على صفحة الشات المطلوبة */}
             <Link
-              href="/login"
+              href="/chat/test"
               className="rounded-md bg-red-500 px-6 py-3 font-semibold text-white hover:bg-red-600 transition"
             >
-              Log in
+              Go to Chat
             </Link>
 
             <Link
-              href="/signup"
+              href="/login"
               className="rounded-md bg-red-400 px-6 py-3 font-semibold text-white hover:bg-red-500 transition"
             >
-              Create Account
+              Log in
             </Link>
           </div>
         </div>

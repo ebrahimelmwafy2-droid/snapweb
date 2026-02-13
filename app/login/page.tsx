@@ -18,7 +18,7 @@ export default function LoginPage() {
       const shortId = user.uid.substring(0, 6).toUpperCase();
       localStorage.setItem("display_name", `User_${shortId}`);
       
-      router.push("/chat");
+      router.push("/chat/test");
     } catch (error) {
       console.error("Error signing in anonymously:", error);
     } finally {

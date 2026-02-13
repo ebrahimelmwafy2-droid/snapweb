@@ -1,54 +1,100 @@
 "use client";
-import { useMessages } from "../hooks/useMessage"; 
-import MessageBubble from "./MessageBubble";
-import { auth } from "@/app/login/firebase";
-import { useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
+import { db } from "@/app/login/firebase"; // تأكد من المسار
+import { collection, query, orderBy, onSnapshot, doc, deleteDoc } from "firebase/firestore";
 
+// 1. تعريف الـ Props الجديد
 interface MessagesProps {
   roomId: string;
 }
 
+interface MessageType {
+  id: string;
+  text: string;
+  type: string;
+  timestamp: any;
+  expiresAt?: number;
+}
+
 export default function Messages({ roomId }: MessagesProps) {
-  const { messages, loading } = useMessages(roomId); 
-  const currentUser = auth.currentUser;
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const [messages, setMessages] = useState<MessageType[]>([]);
 
+  // 2. جلب الرسائل لحظياً من Firebase
   useEffect(() => {
-    scrollRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+    if (!roomId) return;
 
-  if (loading) return (
-    <div className="flex-1 flex items-center justify-center opacity-30 animate-pulse">
-      جاري تحميل المحادثة...
-    </div>
-  );
+    const q = query(
+      collection(db, "chats", roomId, "messages"),
+      orderBy("timestamp", "asc")
+    );
+
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      setMessages(snapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      })) as MessageType[]);
+    });
+
+    return () => unsubscribe();
+  }, [roomId]);
+
+  // 3. وظيفة حذف الرسالة السرية
+  const deleteMessage = async (msgId: string) => {
+    try {
+      await deleteDoc(doc(db, "chats", roomId, "messages", msgId));
+    } catch (err) {
+      console.error("Error deleting:", err);
+    }
+  };
 
   return (
-    <div className="flex flex-col py-4 overflow-y-auto custom-scrollbar h-full">
-      {/* التعديل هنا: شيلنا الـ :any عشان الـ TS يستنتج البيانات لوحده */}
-{messages.map((msg) => (
-  <MessageBubble
-    key={msg.id}
-    id={msg.id}
-    roomId={roomId} // بنمرر الـ roomId اللي جاي من الـ Props بتاعة المكون نفسه
-    text={msg.text}
-    senderId={msg.senderId}
-    audioUrl={msg.audioUrl}
-    type={msg.type as "text" | "audio"} // تحديد النوع بدقة لـ TS
-    isMe={msg.senderId === auth.currentUser?.uid}
-    time={msg.time}
-  />
-))}
+    <div className="flex-1 overflow-y-auto px-4 py-2 space-y-4 custom-scrollbar">
+      {messages.map((msg) => (
+        <MessageItem 
+          key={msg.id} 
+          msg={msg} 
+          onDelete={() => deleteMessage(msg.id)} 
+        />
+      ))}
+    </div>
+  );
+}
 
-      
-      <div ref={scrollRef} />
+// مكون فرعي لعرض الرسالة والعد التنازلي
+function MessageItem({ msg, onDelete }: { msg: MessageType, onDelete: () => void }) {
+  const isSecret = msg.type === "secret";
+  const [timer, setTimer] = useState(10);
 
-      {messages.length === 0 && (
-        <div className="flex flex-col items-center justify-center h-full opacity-20">
-          <span className="text-6xl mb-4">👻</span>
-          <p className="font-bold tracking-widest uppercase">Start a Secret Chat</p>
-        </div>
-      )}
+  useEffect(() => {
+    if (isSecret) {
+      const interval = setInterval(() => {
+        setTimer((prev) => {
+          if (prev <= 1) {
+            clearInterval(interval);
+            onDelete();
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+      return () => clearInterval(interval);
+    }
+  }, [isSecret]);
+
+  return (
+    <div className={`flex ${isSecret ? 'justify-center' : 'justify-start'}`}>
+      <div className={`p-3 rounded-2xl max-w-[80%] transition-all ${
+        isSecret 
+        ? "bg-[#FFFC00] text-black font-bold shadow-lg" 
+        : "bg-white/10 text-white"
+      }`}>
+        <p className="text-sm">{msg.text}</p>
+        {isSecret && (
+          <span className="text-[9px] block text-center mt-1 animate-pulse">
+            تختفي خلال {timer} ثوانٍ 👻
+          </span>
+        )}
+      </div>
     </div>
   );
 }
